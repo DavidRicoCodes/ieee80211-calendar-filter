@@ -127,7 +127,16 @@ def main() -> int:
             ln = "X-WR-CALDESC:Filtered copy of the IEEE 802.11 calendar"
         new_header.append(ln)
 
-    out_lines = new_header + [ln for e in kept for ln in e] + footer
+    # Google silently drops events of a subscribed calendar whose UID already
+    # belongs to an existing Google event (the original calendar's). Give each
+    # event a UID of our own; the same transform keeps series/exceptions linked.
+    def own_uid(ln: str) -> str:
+        if ln.upper().startswith("UID:"):
+            uid = ln[4:].strip()
+            return "UID:" + re.sub(r"@google\.com$", "", uid) + "@80211-filter"
+        return ln
+
+    out_lines = new_header + [own_uid(ln) for e in kept for ln in unfold(e)] + footer
     Path(args.output).write_text("\r\n".join(out_lines), encoding="utf-8", newline="")
     print(f"{len(kept)} of {len(events)} VEVENTs kept -> {args.output}")
     return 0
